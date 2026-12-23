@@ -1,0 +1,94 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum ArticleCategory {
+  AI
+  SOFTWARE_ENGINEERING
+  CLOUD
+  CYBERSECURITY
+  STARTUPS
+  TECHNOLOGY
+  OTHER
+}
+
+enum IngestionStatus {
+  RUNNING
+  COMPLETED
+  FAILED
+}
+
+model Source {
+  id        String   @id @default(cuid())
+  name      String
+  url       String   @unique
+  isActive  Boolean  @default(true)
+
+  articles  Article[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Article {
+  id          String          @id @default(cuid())
+  title       String
+  url         String          @unique
+  description String?         @db.Text
+  summary     String?         @db.Text
+  category    ArticleCategory @default(OTHER)
+
+  sourceId    String
+  source      Source          @relation(fields: [sourceId], references: [id])
+
+  publishedAt DateTime
+  createdAt    DateTime       @default(now())
+
+  digestEntry DailyDigestArticle?
+
+  @@index([publishedAt])
+  @@index([category])
+}
+
+model DailyDigest {
+  id            String   @id @default(cuid())
+  digestDate    DateTime @unique
+  totalArticles Int      @default(0)
+
+  articles      DailyDigestArticle[]
+
+  createdAt     DateTime @default(now())
+}
+
+model DailyDigestArticle {
+  id        String @id @default(cuid())
+
+  digestId  String
+  articleId String @unique
+
+  rank      Int
+
+  digest    DailyDigest @relation(fields: [digestId], references: [id])
+  article   Article     @relation(fields: [articleId], references: [id])
+
+  @@unique([digestId, rank])
+}
+
+model IngestionRun {
+  id                String          @id @default(cuid())
+  status            IngestionStatus @default(RUNNING)
+
+  articlesFetched   Int             @default(0)
+  articlesProcessed Int             @default(0)
+  articlesSelected  Int             @default(0)
+
+  errorMessage      String?         @db.Text
+
+  startedAt         DateTime        @default(now())
+  completedAt       DateTime?
+}
